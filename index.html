@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Mistral AI">
+<title>Mistral AI</title>
+<style>
+  body { font-family: -apple-system, Helvetica, Arial, sans-serif; margin: 0; padding: 0; background: #121212; color: #f0f0f0; }
+  .header { background: #1e1e1e; padding: 12px 15px; border-bottom: 1px solid #333; display: flex; justify-content: space-between; align-items: center; }
+  .header h1 { margin: 0; font-size: 17px; color: #ff7000; }
+  .btn-small { background: #333; color: #ccc; border: none; padding: 6px 10px; border-radius: 6px; font-size: 12px; }
+  #chat { padding: 15px; padding-bottom: 85px; overflow-y: auto; }
+  .msg { margin-bottom: 12px; padding: 10px 14px; border-radius: 12px; line-height: 1.45; font-size: 15px; word-wrap: break-word; white-space: pre-wrap; }
+  .user { background: #ff7000; color: #fff; margin-left: 15%; }
+  .ai { background: #242424; color: #eee; margin-right: 10%; border: 1px solid #333; }
+  .input-box { position: fixed; bottom: 0; left: 0; right: 0; background: #1e1e1e; padding: 10px; border-top: 1px solid #333; display: flex; }
+  textarea { flex: 1; background: #2c2c2c; color: #fff; border: 1px solid #444; border-radius: 8px; padding: 8px; font-size: 16px; height: 38px; resize: none; }
+  .send-btn { background: #ff7000; color: #fff; border: none; border-radius: 8px; padding: 0 16px; margin-left: 8px; font-size: 15px; font-weight: bold; }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <h1>Mistral AI</h1>
+  <div>
+    <button class="btn-small" onclick="clearChat()">Очистить</button>
+    <button class="btn-small" onclick="resetKey()">Ключ</button>
+  </div>
+</div>
+
+<div id="chat"></div>
+
+<div class="input-box">
+  <textarea id="prompt" placeholder="Напишите вопрос..."></textarea>
+  <button class="send-btn" id="sendBtn" onclick="send()">➤</button>
+</div>
+
+<script>
+var messages = [];
+var chatEl = document.getElementById('chat');
+var promptEl = document.getElementById('prompt');
+var sendBtn = document.getElementById('sendBtn');
+
+function getKey() {
+  var key = localStorage.getItem('mistral_key');
+  if (!key) {
+    key = prompt('Вставьте ваш API-ключ Mistral:');
+    if (key) {
+      localStorage.setItem('mistral_key', key.trim());
+    }
+  }
+  return key;
+}
+
+function resetKey() {
+  localStorage.removeItem('mistral_key');
+  getKey();
+}
+
+function clearChat() {
+  messages = [];
+  chatEl.innerHTML = '';
+}
+
+function addMsg(text, cls) {
+  var div = document.createElement('div');
+  div.className = 'msg ' + cls;
+  div.textContent = text;
+  chatEl.appendChild(div);
+  window.scrollTo(0, document.body.scrollHeight);
+  return div;
+}
+
+function send() {
+  var text = promptEl.value.trim();
+  if (!text) return;
+  var key = getKey();
+  if (!key) return;
+
+  addMsg(text, 'user');
+  messages.push({ role: 'user', content: text });
+  promptEl.value = '';
+  sendBtn.disabled = true;
+
+  var loadingDiv = addMsg('Думаю...', 'ai');
+
+  var xhr = new XMLHttpRequest();
+  xhr.open('POST', 'api.https://mistral.ai/v1/chat/completions', true);
+  xhr.setRequestHeader('Content-Type', 'application/json');
+  xhr.setRequestHeader('Authorization', 'Bearer ' + key);
+
+  xhr.onreadystatechange = function() {
+    if (xhr.readyState === 4) {
+      sendBtn.disabled = false;
+      if (xhr.status === 200) {
+        try {
+          var data = JSON.parse(xhr.responseText);
+          var reply = data.choices[0].message.content;
+          loadingDiv.textContent = reply;
+          messages.push({ role: 'assistant', content: reply });
+        } catch (e) {
+          loadingDiv.textContent = 'Ошибка чтения ответа.';
+        }
+      } else {
+        loadingDiv.textContent = 'Ошибка сервера (' + xhr.status + '). Проверьте ключ или тариф.';
+      }
+      window.scrollTo(0, document.body.scrollHeight);
+    }
+  };
+
+  xhr.send(JSON.stringify({
+    model: 'mistral-large-latest',
+    messages: messages
+  }));
+}
+
+window.onload = function() {
+  getKey();
+};
+</script>
+</body>
+</html>
