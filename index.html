@@ -88,7 +88,7 @@ function send() {
   var loadingDiv = addMsg('Думаю...', 'ai');
 
   var xhr = new XMLHttpRequest();
-  xhr.open('POST', 'https://sparkling-field-d3af' + '.xxxanonim599.workers.dev/', true);
+  xhr.open('POST', '/api/chat', true);
   xhr.setRequestHeader('Content-Type', 'application/json');
   xhr.setRequestHeader('Authorization', 'Bearer ' + key);
 
